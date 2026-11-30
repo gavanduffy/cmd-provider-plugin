@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "plugins": [
+    {
+      "id": "vibe-cli-provider-plugin",
+      "name": "Vibe CLI Provider",
+      "description": "Native Mistral Vibe provider for CLIProxyAPI with the Vibe CLI's exact chat-completions headers, browser sign-in, live model discovery, streaming and tool calls.",
+      "author": "EGD-corp",
+      "version": "0.1.0",
+      "repository": "https://github.com/gavanduffy/cmd-provider-plugin",
+      "logo": "https://raw.githubusercontent.com/gavanduffy/cmd-provider-plugin/main/vibe/assets/logo.svg",
+      "homepage": "https://github.com/gavanduffy/cmd-provider-plugin",
+      "license": "MIT",
+      "tags": ["Provider", "OAuth", "Mistral", "Vibe"],
+      "install": {"type": "github-release"}
+    },
+    {
+      "id": "cmdgo-provider-plugin",
+      "name": "Command Code Go Provider",
+      "description": "Native Command Code Go provider for CLIProxyAPI using the CLI's private /alpha/generate gateway, exact request envelope, browser callback and line-delimited streaming.",
+      "author": "EGD-corp",
+      "version": "0.1.0",
+      "repository": "https://github.com/gavanduffy/cmd-provider-plugin",
+      "logo": "https://raw.githubusercontent.com/gavanduffy/cmd-provider-plugin/main/cmdgo/assets/logo.svg",
+      "homepage": "https://github.com/gavanduffy/cmd-provider-plugin",
+      "license": "MIT",
+      "tags": ["Provider", "OAuth", "CommandCode", "Go"],
+      "install": {"type": "github-release"}
+    }
+  ]
+}

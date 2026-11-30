@@ -167,3 +167,15 @@ make vet
 ```
 
 The tests cover request-envelope shapes, header fingerprints, streaming parsers, model filtering, auth parsing and plugin registration.
+
+## Releases
+
+`make package` writes the linux/amd64 store archives into `dist/`:
+
+- `vibe-cli-provider-plugin_0.1.0_linux_amd64.zip`
+- `cmdgo-provider-plugin_0.1.0_linux_amd64.zip`
+- `checksums.txt`
+
+The `v0.1.0` GitHub release carries both archives and the checksum file. The registry at `registry.json` lists both plugins and resolves each entry to its own archive in that release. Only linux/amd64 artifacts are published.
+
+Each archive contains exactly the plugin's shared library at the zip root, matching CLIProxyAPI's plugin-store installer convention.
