@@ -31,6 +31,11 @@ type rpcModel struct {
 	CallbackID string `json:"host_callback_id"`
 }
 
+type rpcQuota struct {
+	pluginapi.QuotaFetchRequest
+	CallbackID string `json:"host_callback_id"`
+}
+
 type rpcManagement struct {
 	pluginapi.ManagementRequest
 	CallbackID string `json:"host_callback_id"`
@@ -60,7 +65,7 @@ func registration() any {
 			Version:          pluginVersion,
 			Author:           "EGD-corp",
 			GitHubRepository: "https://github.com/gavanduffy/cmd-provider-plugin",
-			Logo:             resourceAssetURL("logo.svg"),
+			Logo:             "https://commandcode.ai/apple-touch-icon.png",
 			ConfigFields: []pluginapi.ConfigField{
 				{Name: "api_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://api.commandcode.ai", Description: "Command Code gateway origin; /alpha/generate is appended."},
 				{Name: "studio_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://commandcode.ai", Description: "Studio origin that renders the CLI authorization page."},
@@ -82,6 +87,7 @@ func registration() any {
 			"executor_model_scope":    "oauth",
 			"executor_input_formats":  []string{"openai"},
 			"executor_output_formats": []string{"openai"},
+			"quota_provider":           true,
 			"management_api":          true,
 		},
 	}
@@ -110,6 +116,22 @@ func handleMethod(method string, raw []byte) (any, error) {
 		}, nil
 	case "executor.identifier":
 		return map[string]string{"identifier": providerID}, nil
+	case "quota.identifier":
+		return map[string]string{"identifier": providerID}, nil
+	case "quota.describe":
+		return quotaDescription(), nil
+	case "quota.fetch":
+		var r rpcQuota
+		if err := unmarshal(raw, &r); err != nil {
+			return nil, err
+		}
+		v, err := quotaFetch(r.QuotaFetchRequest, cpaSender{callbackID: r.CallbackID})
+		if err != nil {
+			return nil, pluginabi.NewError("quota_error", err.Error(), 502)
+		}
+		return v, nil
+	case "quota.reset":
+		return quotaReset()
 	case "auth.parse":
 		var r pluginapi.AuthParseRequest
 		if err := unmarshal(raw, &r); err != nil {
