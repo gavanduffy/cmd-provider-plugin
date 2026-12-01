@@ -55,7 +55,7 @@ An auth file can also be placed in CPA's auth directory:
 
 ### Command Code Go
 
-Command Code Go has no Provider API access. The plugin uses the CLI gateway `POST /alpha/generate` and the CLI's browser handshake.
+The plugin sends inference to the Command Code CLI gateway, `POST /alpha/generate`, and imports CLI credentials. The [Go plan page](https://commandcode.ai/docs/plans/go) lists 61 models, which the plugin intersects with the public catalog. The official [Command Code Pi provider](https://github.com/CommandCodeAI/pi-commandcode-provider) states that Go credentials are not authorized for external tools and requires GOAT or higher. The documented Provider API bills usage against credits, which the Go subscription allowance does not cover. This CLI-gateway implementation is unsupported, so its access and billing are not guaranteed.
 
 The OAuth entry opens:
 
@@ -84,11 +84,19 @@ An auth file can also be placed in CPA's auth directory:
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `api_base` | `https://api.mistral.ai` | Mistral API origin |
+| `allow_api_billing` | `false` | Explicitly allow third-party inference billed against the API allowance |
 | `browser_auth_api_base` | `https://console.mistral.ai/api` | Sign-in and key-exchange origin |
-| `client_version` | `3.1.5` | Vibe release in the User-Agent |
+| `browser_base_url` | `https://console.mistral.ai` | Browser sign-in page origin |
+| `client_version` | `3.2.0` | Vibe release in the User-Agent |
 | `max_tokens` | `32000` | Output budget when the client names none |
 | `temperature` | `1.0` | Sampling temperature when the client names none |
 | `max_concurrency` | `3` | Simultaneous requests per credential |
+
+### Mistral billing
+
+As of December 1, 2026, Mistral separates the included Vibe and Studio allowance from the API allowance, and classifies third-party tools under API usage. CPA sends Vibe inference directly to Mistral's public chat-completions API, so those requests use the API allowance. A Vibe sign-in key and Vibe User-Agent do not make requests sent by CPA eligible for the Vibe CLI allowance.
+
+Inference is disabled by default to avoid unexpected API charges. Set `allow_api_billing: true` in the Vibe plugin configuration to enable API-billed inference through CPA. For a third-party client that should run the official Vibe agent, Mistral documents vibe-acp for ACP-compatible clients. That uses a different integration from this CPA provider.
 
 ### Command Code fields
 
@@ -157,7 +165,7 @@ The gateway's line-delimited JSON events are translated into OpenAI chunks, incl
 - Vibe tool-result images are flattened to text because CPA's OpenAI tool messages carry text content.
 - Login flow state lives in memory. If CPA restarts during a browser flow, start the login again.
 - Neither upstream exposes a stable public token-count endpoint for these credentials, so `count_tokens` reports `not_supported`.
-- Neither plugin registers a quota provider because the corresponding CLI credentials do not expose a stable quota contract.
+- Both plugins register quota providers. Vibe reports its plan and available Vibe and API budgets with reset times. It keeps budget data when the Vibe identity endpoint rejects the imported key. Command Code reports credit balances, 5-hour and weekly windows, and billing-period reset information from its CLI billing endpoints.
 
 ## Tests
 
@@ -170,12 +178,10 @@ The tests cover request-envelope shapes, header fingerprints, streaming parsers,
 
 ## Releases
 
-`make package` writes the linux/amd64 store archives into `dist/`:
+`make package` builds Linux x86-64 store archives in `dist/`:
 
-- `vibe-cli-provider-plugin_0.1.0_linux_amd64.zip`
-- `cmdgo-provider-plugin_0.1.0_linux_amd64.zip`
+- `vibe-cli-provider-plugin_0.2.2_linux_amd64.zip`
+- `cmdgo-provider-plugin_0.2.2_linux_amd64.zip`
 - `checksums.txt`
 
-The `v0.1.0` GitHub release carries both archives and the checksum file. The registry at `registry.json` lists both plugins and resolves each entry to its own archive in that release. Only linux/amd64 artifacts are published.
-
-Each archive contains exactly the plugin's shared library at the zip root, matching CLIProxyAPI's plugin-store installer convention.
+The registry lists both plugins for GitHub-release installation. Each archive contains only its plugin shared library at the zip root. The release packaging script produces Linux x86-64 artifacts only.

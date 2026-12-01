@@ -21,10 +21,8 @@ func quotaDescription() pluginapi.QuotaDescribeResponse {
 	}
 }
 
-// quotaFetch reads the Vibe account plan from the console whoami endpoint and
-// the monthly budgets from the public billing API. BrowserAuthAPIBase already
-// ends in /api, so whoami is /vibe/whoami, the path the CLI appends to a
-// console origin of https://console.mistral.ai.
+// quotaFetch reads the Vibe account plan and monthly budgets independently.
+// BrowserAuthAPIBase already ends in /api, so whoami is /vibe/whoami.
 func quotaFetch(req pluginapi.QuotaFetchRequest, sender httpSender) (pluginapi.QuotaFetchResponse, error) {
 	cred, err := readCredential(req.StorageJSON, req.Attributes)
 	if err != nil {
@@ -40,32 +38,34 @@ func quotaFetch(req pluginapi.QuotaFetchRequest, sender httpSender) (pluginapi.Q
 		URL:     getConfig().BrowserAuthAPIBase + "/vibe/whoami",
 		Headers: headers,
 	})
-	if err != nil {
-		return pluginapi.QuotaFetchResponse{}, errors.New("Mistral quota endpoint is unavailable")
-	}
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return pluginapi.QuotaFetchResponse{}, errors.New("Mistral rejected the API key")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return pluginapi.QuotaFetchResponse{}, errors.New("Mistral quota endpoint refused the request")
-	}
 	var whoami struct {
 		PlanType               string `json:"plan_type"`
 		PlanName               string `json:"plan_name"`
 		HasPaidVibeEntitlement bool   `json:"has_paid_vibe_entitlement"`
 		OrganizationKind       string `json:"organization_kind"`
 	}
-	if json.Unmarshal(resp.Body, &whoami) != nil {
-		return pluginapi.QuotaFetchResponse{}, errors.New("Mistral quota response is invalid")
+	identityAvailable := err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300
+	if identityAvailable {
+		identityAvailable = json.Unmarshal(resp.Body, &whoami) == nil
+	}
+	budgets, budgetErr := vibeBudgets(sender, cred.apiBase(), headers)
+	if !identityAvailable && budgetErr != nil {
+		return pluginapi.QuotaFetchResponse{}, errors.New("Mistral identity and budget endpoints could not provide quota data")
 	}
 	now := time.Now().UTC()
-	summary := []pluginapi.QuotaMetric{
-		{Key: "plan_name", Label: "Plan", Value: 0, Unit: whoami.PlanName},
+	var summary []pluginapi.QuotaMetric
+	var subscription *pluginapi.QuotaSubscription
+	if identityAvailable {
+		summary = append(summary, pluginapi.QuotaMetric{Key: "plan_name", Label: "Plan", Value: 0, Unit: whoami.PlanName})
+		if whoami.HasPaidVibeEntitlement {
+			summary = append(summary, pluginapi.QuotaMetric{Key: "paid_entitlement", Label: "Vibe entitlement", Value: 1, Unit: "active"})
+		}
+		subscription = &pluginapi.QuotaSubscription{
+			Plan:     whoami.PlanName,
+			TierName: whoami.PlanType,
+			TierID:   whoami.PlanType,
+		}
 	}
-	if whoami.HasPaidVibeEntitlement {
-		summary = append(summary, pluginapi.QuotaMetric{Key: "paid_entitlement", Label: "Vibe entitlement", Value: 1, Unit: "active"})
-	}
-	budgets := vibeBudgets(sender, cred.apiBase(), headers)
 	var buckets []pluginapi.QuotaBucket
 	for _, item := range []struct {
 		key   string
@@ -88,12 +88,8 @@ func quotaFetch(req pluginapi.QuotaFetchRequest, sender httpSender) (pluginapi.Q
 		}
 	}
 	out := pluginapi.QuotaFetchResponse{
-		Subscription: &pluginapi.QuotaSubscription{
-			Plan:     whoami.PlanName,
-			TierName: whoami.PlanType,
-			TierID:   whoami.PlanType,
-		},
-		Summary: summary,
+		Subscription: subscription,
+		Summary:      summary,
 	}
 	if len(buckets) > 0 {
 		out.Groups = []pluginapi.QuotaGroup{{DisplayName: "Budgets", Buckets: buckets}}
@@ -113,23 +109,33 @@ type vibeBudgetRead struct {
 	API  *vibeBudgetDetail
 }
 
-func vibeBudgets(sender httpSender, apiBase string, headers http.Header) vibeBudgetRead {
+func vibeBudgets(sender httpSender, apiBase string, headers http.Header) (vibeBudgetRead, error) {
 	resp, err := sender.Do(pluginapi.HTTPRequest{
 		Method:  http.MethodGet,
 		URL:     strings.TrimRight(apiBase, "/") + "/v1/billing/budget",
 		Headers: headers,
 	})
-	if err != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return vibeBudgetRead{}
+	if err != nil {
+		return vibeBudgetRead{}, errors.New("Mistral budget endpoint is unavailable")
 	}
-	var payload struct {
-		VibeBudget *vibeBudgetDetail `json:"vibe_budget"`
-		APIBudget  *vibeBudgetDetail `json:"api_budget"`
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return vibeBudgetRead{}, errors.New("Mistral budget endpoint refused the request")
 	}
+	var payload map[string]json.RawMessage
 	if json.Unmarshal(resp.Body, &payload) != nil {
-		return vibeBudgetRead{}
+		return vibeBudgetRead{}, errors.New("Mistral budget response is invalid")
 	}
-	return vibeBudgetRead{Vibe: payload.VibeBudget, API: payload.APIBudget}
+	var result vibeBudgetRead
+	if raw := payload["vibe_budget"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &result.Vibe)
+	}
+	if raw := payload["api_budget"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &result.API)
+	}
+	if result.Vibe == nil && result.API == nil {
+		return result, errors.New("Mistral budget response contains no budget data")
+	}
+	return result, nil
 }
 
 func budgetBucket(label string, entry *vibeBudgetDetail, resetAt time.Time, hasReset bool, now time.Time) pluginapi.QuotaBucket {

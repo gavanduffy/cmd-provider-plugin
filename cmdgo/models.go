@@ -23,7 +23,7 @@ var fallbackModels = []goModel{
 	{ID: "deepseek/deepseek-v4-flash", Name: "DeepSeek V4 Flash", Context: 1_000_000},
 	{ID: "moonshotai/kimi-k2.6", Name: "Kimi K2.6", Context: 262_144},
 	{ID: "zai-org/glm-5.3", Name: "GLM-5.3", Context: 200_000},
-	{ID: "minimax/minimax-m3", Name: "MiniMax M3", Context: 200_000},
+	{ID: "MiniMaxAI/MiniMax-M3", Name: "MiniMax M3", Context: 200_000},
 	{ID: "qwen/qwen3.7-max", Name: "Qwen3.7 Max", Context: 1_000_000},
 	{ID: "xai/grok-4.5", Name: "Grok 4.5", Context: 256_000},
 	{ID: "gpt-5.6-luna", Name: "GPT-5.6 Luna", Context: 400_000},
@@ -105,28 +105,76 @@ func modelsForAuth(req pluginapi.AuthModelRequest, sender httpSender) (pluginapi
 	return pluginapi.ModelResponse{Provider: providerID, Models: models}, nil
 }
 
-// isGoModel applies the Go plan's membership rule: every open model, plus the
-// three premium exceptions the plan includes outright.
+// goPlanModelIDs is the 61-model set published for Command Code Go, verified
+// against the plan page on December 1, 2026. The public provider catalog also
+// includes higher-plan models, so discovery intersects it with this set.
+var goPlanModelIDs = map[string]struct{}{
+	"minimaxai/minimax-m2.5":                {},
+	"minimaxai/minimax-m2.7":                {},
+	"minimaxai/minimax-m3":                  {},
+	"qwen/qwen3.6-max-preview":              {},
+	"qwen/qwen3.6-plus":                     {},
+	"qwen/qwen3.7-flash":                    {},
+	"qwen/qwen3.7-max":                      {},
+	"qwen/qwen3.7-plus":                     {},
+	"qwen/qwen3.8-27b":                      {},
+	"qwen/qwen3.8-flash":                    {},
+	"qwen/qwen3.8-max":                      {},
+	"qwen/qwen3.8-max-0902":                 {},
+	"qwen/qwen3.8-omni-flash":               {},
+	"qwen/qwen4-max":                        {},
+	"deepseek/deepseek-v4-flash":            {},
+	"deepseek/deepseek-v4-flash-fast":       {},
+	"deepseek/deepseek-v4-flash-vision-exp": {},
+	"deepseek/deepseek-v4-pro":              {},
+	"deepseek/deepseek-v4.1-flash":          {},
+	"deepseek/deepseek-v4.1-flash-fast":     {},
+	"gpt-5.6-luna":                          {},
+	"gpt-6-luna":                            {},
+	"inclusionai/ling-3.1-flash":            {},
+	"inclusionai/ling-3.1-flash-1019":       {},
+	"meituan/longcat-2.0":                   {},
+	"meta/muse-ember":                       {},
+	"meta/muse-spark-1.2-contributor":       {},
+	"meta/muse-spark-1.3-contributor":       {},
+	"meta/muse-spark-open":                  {},
+	"minimax/minimax-m3.1-flash":            {},
+	"mistral/mistral-large-4":               {},
+	"moonshotai/kimi-k2.5":                  {},
+	"moonshotai/kimi-k2.6":                  {},
+	"moonshotai/kimi-k2.7-code":             {},
+	"moonshotai/kimi-k2.7-code-highspeed":   {},
+	"moonshotai/kimi-k3":                    {},
+	"moonshotai/kimi-k3.1-pro":              {},
+	"nvidia/nemotron-3-ultra-550b-a55b":     {},
+	"nvidia/nemotron-3.5-super-vl":          {},
+	"ornith/ornith-1.5-122b":                {},
+	"recursive/flint-v1.0:free":             {},
+	"stealth/glyph-cluster:free":            {},
+	"stepfun/step-3.5-flash":                {},
+	"stepfun/step-3.7-flash":                {},
+	"tencent/hy3-paid":                      {},
+	"tencent/hy4":                           {},
+	"tencent/hy4-flash":                     {},
+	"tencent/hy4-preview":                   {},
+	"thinkingmachines/inkling":              {},
+	"thinkingmachines/inkling-2-mini":       {},
+	"thinkingmachines/inkling-small":        {},
+	"xai/grok-4.5":                          {},
+	"xiaomi/mimo-v2.6-flash":                {},
+	"xiaomi/mimo-v2.6-pro":                  {},
+	"z-ai/glm-5.3-flash":                    {},
+	"z-ai/glm-5.3-flashx":                   {},
+	"zai-org/glm-5":                         {},
+	"zai-org/glm-5.1":                       {},
+	"zai-org/glm-5.2":                       {},
+	"zai-org/glm-5.2-fast":                  {},
+	"zai-org/glm-5.3":                       {},
+}
+
 func isGoModel(id string) bool {
-	switch id {
-	case "gpt-5.6-luna", "xai/grok-4.5", "meta/muse-spark-1.2-contributor":
-		return true
-	}
-	for _, prefix := range []string{"google/", "sakana/", "anthropic/"} {
-		if strings.HasPrefix(id, prefix) {
-			return false
-		}
-	}
-	short := id
-	if i := strings.Index(id, "/"); i >= 0 {
-		short = id[i+1:]
-	}
-	for _, brand := range []string{"claude-", "gpt-", "gemini-", "grok-", "fugu-", "muse-spark-"} {
-		if strings.HasPrefix(short, brand) {
-			return false
-		}
-	}
-	return true
+	_, ok := goPlanModelIDs[strings.ToLower(strings.TrimSpace(id))]
+	return ok
 }
 
 func firstNonEmpty(values ...string) string {

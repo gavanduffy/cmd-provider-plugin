@@ -97,12 +97,12 @@ func TestCmdgoModelKeepsProviderSlash(t *testing.T) {
 }
 
 func TestGoModelFilter(t *testing.T) {
-	for _, id := range []string{"deepseek/deepseek-v4-pro", "moonshotai/kimi-k2.6", "xai/grok-4.5", "gpt-5.6-luna", "meta/muse-spark-1.2-contributor"} {
+	for _, id := range []string{"deepseek/deepseek-v4-pro", "moonshotai/kimi-k2.6", "xai/grok-4.5", "gpt-5.6-luna", "gpt-6-luna", "meta/muse-spark-1.2-contributor", "tencent/hy4-flash"} {
 		if !isGoModel(id) {
 			t.Fatalf("%s should be on the Go plan", id)
 		}
 	}
-	for _, id := range []string{"anthropic/claude-sonnet-4.5", "google/gemini-3", "xai/grok-4.6", "gpt-5.5", "muse-spark-1.1"} {
+	for _, id := range []string{"anthropic/claude-sonnet-4.5", "google/gemini-3", "xai/grok-4.6", "gpt-5.5", "muse-spark-1.1", "claude-sonnet-5-5", "deepseek/deepseek-v4.1-flash-ultrafast", "Qwen/Qwen3.8-Max-Prime"} {
 		if isGoModel(id) {
 			t.Fatalf("%s should not be on the Go plan", id)
 		}

@@ -17,8 +17,13 @@ const (
 type config struct {
 	// APIBase is the Mistral API origin the CLI talks to.
 	APIBase string `yaml:"api_base"`
+	// AllowAPIBilling permits inference through this third-party client, which
+	// Mistral bills against the API allowance.
+	AllowAPIBilling bool `yaml:"allow_api_billing"`
 	// BrowserAuthAPIBase serves /vibe/sign-in and the API-key exchange.
 	BrowserAuthAPIBase string `yaml:"browser_auth_api_base"`
+	// BrowserBaseURL is the origin used by the browser sign-in page.
+	BrowserBaseURL string `yaml:"browser_base_url"`
 	// ClientVersion is the Vibe release claimed in the User-Agent.
 	ClientVersion string `yaml:"client_version"`
 	// MaxTokens is used when the client names no output budget.
@@ -36,7 +41,8 @@ func defaults() config {
 	return config{
 		APIBase:            "https://api.mistral.ai",
 		BrowserAuthAPIBase: "https://console.mistral.ai/api",
-		ClientVersion:      "3.1.5",
+		BrowserBaseURL:     "https://console.mistral.ai",
+		ClientVersion:      "3.2.0",
 		MaxTokens:          32000,
 		Temperature:        1.0,
 		MaxConcurrency:     3,
@@ -59,6 +65,10 @@ func configure(raw []byte) error {
 	c.BrowserAuthAPIBase = strings.TrimRight(strings.TrimSpace(c.BrowserAuthAPIBase), "/")
 	if !strings.HasPrefix(c.BrowserAuthAPIBase, "https://") && !strings.HasPrefix(c.BrowserAuthAPIBase, "http://") {
 		return fmt.Errorf("invalid Vibe plugin configuration: browser_auth_api_base must be an http(s) URL")
+	}
+	c.BrowserBaseURL = strings.TrimRight(strings.TrimSpace(c.BrowserBaseURL), "/")
+	if !strings.HasPrefix(c.BrowserBaseURL, "https://") && !strings.HasPrefix(c.BrowserBaseURL, "http://") {
+		return fmt.Errorf("invalid Vibe plugin configuration: browser_base_url must be an http(s) URL")
 	}
 	c.ClientVersion = strings.TrimSpace(c.ClientVersion)
 	if c.ClientVersion == "" || len(c.ClientVersion) > 32 || strings.ContainsAny(c.ClientVersion, "\r\n\t ") {

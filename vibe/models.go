@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -18,22 +20,14 @@ type modelSeed struct {
 	Levels  []string
 }
 
-// fallbackModels is what the Vibe client ships. Live discovery replaces it as
-// soon as the account's catalogue can be read.
+// fallbackModels contains the requested Vibe models for hosts that only query
+// the static catalogue. Authenticated discovery uses the account's live list.
 var fallbackModels = []modelSeed{
+	{ID: "zai-glm-5-3", Name: "GLM 5.3", Context: 1_048_576},
+	{ID: "zai-glm-5-3-flash", Name: "GLM 5.3 Flash", Context: 1_048_576, Images: true},
+	{ID: "deepseek-v4-1-flash-1017", Name: "DeepSeek V4.1 Flash 1017", Context: 1_048_576, Images: true},
 	{ID: "mistral-large-4-0", Name: "Mistral Large 4", Context: 1_048_576, Images: true, Levels: []string{"low", "medium", "high"}},
-	{ID: "mistral-vibe-cli-latest", Name: "Mistral Medium 3.5", Context: 262_144, Images: true, Levels: []string{"off", "high"}},
-	{ID: "mistral-medium-latest", Name: "Mistral Medium", Context: 262_144, Images: true, Levels: []string{"off", "high"}},
-	{ID: "mistral-small-latest", Name: "Mistral Small", Context: 131_072, Images: true, Levels: []string{"off", "high"}},
-	{ID: "ministral-3b-latest", Name: "Ministral 3B", Context: 131_072, Images: true},
-	{ID: "ministral-8b-latest", Name: "Ministral 8B", Context: 131_072, Images: true},
-	{ID: "magistral-medium-latest", Name: "Magistral Medium", Context: 131_072, Levels: []string{"low", "medium", "high"}},
-	{ID: "magistral-small-latest", Name: "Magistral Small", Context: 131_072, Levels: []string{"low", "medium", "high"}},
-	{ID: "codestral-latest", Name: "Codestral", Context: 262_144},
-	{ID: "devstral-medium-latest", Name: "Devstral Medium", Context: 262_144},
-	{ID: "devstral-small-latest", Name: "Devstral Small", Context: 131_072},
-	{ID: "pixtral-large-latest", Name: "Pixtral Large", Context: 131_072, Images: true},
-	{ID: "open-mistral-nemo", Name: "Mistral Nemo", Context: 131_072},
+	{ID: "mistral-medium-3.5", Name: "Mistral Medium 3.5", Context: 262_144, Images: true, Levels: []string{"off", "high"}},
 }
 
 func staticModels() pluginapi.ModelResponse {
@@ -75,76 +69,90 @@ func modelsForAuth(req pluginapi.AuthModelRequest, sender httpSender) (pluginapi
 	}
 	resp, err := sender.Do(pluginapi.HTTPRequest{
 		Method: http.MethodGet,
-		URL:    c.apiBase() + "/v1/models",
+		URL:    c.apiBase() + "/v1/model-catalog?surface=vibe-code",
 		Headers: http.Header{
 			"Accept":        {"application/json"},
 			"Authorization": {"Bearer " + c.APIKey},
-			"User-Agent":    {vibeUserAgent()},
 		},
 	})
-	if err != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return staticModels(), nil
+	if err != nil {
+		return pluginapi.ModelResponse{}, errors.New("Mistral Vibe model catalog is unavailable")
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return pluginapi.ModelResponse{}, errors.New("Mistral Vibe model catalog refused the request")
 	}
 	var listing struct {
-		Data []struct {
-			ID               string `json:"id"`
-			Name             string `json:"name"`
-			MaxContextLength int64  `json:"max_context_length"`
-			ContextLength    int64  `json:"context_length"`
-			Capabilities     struct {
-				Vision bool `json:"vision"`
-			} `json:"capabilities"`
-		} `json:"data"`
+		Models []json.RawMessage `json:"models"`
 	}
-	if json.Unmarshal(resp.Body, &listing) != nil || len(listing.Data) == 0 {
-		return staticModels(), nil
+	if json.Unmarshal(resp.Body, &listing) != nil || listing.Models == nil {
+		return pluginapi.ModelResponse{}, errors.New("Mistral Vibe model catalog response is invalid")
 	}
 	seen := map[string]bool{}
-	models := make([]pluginapi.ModelInfo, 0, len(listing.Data))
-	for _, item := range listing.Data {
+	models := make([]pluginapi.ModelInfo, 0, len(listing.Models))
+	for _, raw := range listing.Models {
+		var item vibeCatalogEntry
+		if json.Unmarshal(raw, &item) != nil {
+			continue
+		}
 		id := strings.TrimSpace(item.ID)
-		if id == "" || seen[id] || !isChatModel(id) {
+		label := strings.TrimSpace(item.Label)
+		if id == "" || label == "" || seen[id] || !vibeCatalogEntryAvailable(item) {
 			continue
 		}
 		seen[id] = true
-		context := item.MaxContextLength
-		if context == 0 {
-			context = item.ContextLength
-		}
-		levels := reasoningLevels(id)
-		models = append(models, modelInfo(id, item.Name, context, item.Capabilities.Vision || hasVisionName(id), levels))
-	}
-	if len(models) == 0 {
-		return staticModels(), nil
+		models = append(models, modelInfo(
+			id,
+			label,
+			item.MaxContextLength,
+			item.Capabilities.Vision,
+			vibeReasoningLevels(item.Parameters.Reasoning),
+		))
 	}
 	sort.SliceStable(models, func(i, j int) bool { return models[i].ID < models[j].ID })
 	return pluginapi.ModelResponse{Provider: providerID, Models: models}, nil
 }
 
-// isChatModel filters out embedding, OCR and audio endpoints the catalogue also lists.
-func isChatModel(id string) bool {
-	lower := strings.ToLower(id)
-	for _, marker := range []string{"embed", "ocr", "moderation", "transcribe", "tts", "audio", "voxtral"} {
-		if strings.Contains(lower, marker) {
+type vibeCatalogEntry struct {
+	ID               string          `json:"id"`
+	Label            string          `json:"label"`
+	Provider         json.RawMessage `json:"provider"`
+	Requires         json.RawMessage `json:"requires"`
+	MaxContextLength int64           `json:"max_context_length"`
+	Parameters       struct {
+		Reasoning []string `json:"reasoning"`
+	} `json:"parameters"`
+	Capabilities struct {
+		FunctionCalling bool `json:"function_calling"`
+		Vision          bool `json:"vision"`
+	} `json:"capabilities"`
+}
+
+func vibeCatalogEntryAvailable(item vibeCatalogEntry) bool {
+	if !item.Capabilities.FunctionCalling {
+		return false
+	}
+	if raw := bytes.TrimSpace(item.Requires); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		return false
+	}
+	if raw := bytes.TrimSpace(item.Provider); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		var provider string
+		if json.Unmarshal(raw, &provider) != nil || provider != "mistral" {
 			return false
 		}
 	}
 	return true
 }
 
-func hasVisionName(id string) bool {
-	lower := strings.ToLower(id)
-	return strings.Contains(lower, "pixtral") || strings.Contains(lower, "vision")
-}
-
-func reasoningLevels(id string) []string {
-	lower := strings.ToLower(id)
-	switch {
-	case strings.Contains(lower, "magistral"):
-		return []string{"low", "medium", "high"}
-	case strings.Contains(lower, "large-4"), strings.Contains(lower, "medium-3"), strings.Contains(lower, "vibe-cli"):
-		return []string{"low", "medium", "high"}
-	default:
-		return nil
+func vibeReasoningLevels(levels []string) []string {
+	var out []string
+	for _, level := range levels {
+		if strings.TrimSpace(level) == "" {
+			continue
+		}
+		if level == "none" {
+			level = "off"
+		}
+		out = append(out, level)
 	}
+	return out
 }

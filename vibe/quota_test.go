@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -77,5 +78,40 @@ func TestVibeQuotaKeepsPlanWhenBudgetFails(t *testing.T) {
 	}
 	if got.Subscription == nil || got.Subscription.Plan != "EDU" || len(got.Groups) != 0 {
 		t.Fatalf("plan should survive a budget failure: %+v", got)
+	}
+}
+
+func TestVibeQuotaStillShowsBudgetWhenIdentityRejectsKey(t *testing.T) {
+	storage, err := json.Marshal(map[string]string{"type": "vibe", "api_key": "test-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget, err := json.Marshal(map[string]any{
+		"api_budget": map[string]any{
+			"usage_percentage": 25.0,
+			"initial_budget":   20.0,
+			"currency":         "USD",
+			"reset_at":         "2099-01-01T00:00:00Z",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := &routeSender{routes: map[string]pluginapi.HTTPResponse{
+		"https://console.mistral.ai/api/vibe/whoami": {StatusCode: 403, Body: []byte("{}")},
+		"https://api.mistral.ai/v1/billing/budget":   {StatusCode: 200, Body: budget},
+	}}
+	got, err := quotaFetch(pluginapi.QuotaFetchRequest{StorageJSON: storage}, sender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Subscription != nil {
+		t.Fatalf("identity should be absent after a 403: %+v", got.Subscription)
+	}
+	if len(got.Groups) != 1 || len(got.Groups[0].Buckets) != 1 {
+		t.Fatalf("API budget was not kept: %+v", got.Groups)
+	}
+	if !strings.Contains(got.Groups[0].Buckets[0].Description, "API budget") {
+		t.Fatalf("unexpected bucket: %+v", got.Groups[0].Buckets[0])
 	}
 }

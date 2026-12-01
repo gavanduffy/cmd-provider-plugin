@@ -62,7 +62,7 @@ func TestVibeHeadersMatchCLI(t *testing.T) {
 	if stream.Get("Authorization") != "Bearer secret" || stream.Get("Accept") != "text/event-stream" {
 		t.Fatalf("stream headers mismatch: %v", stream)
 	}
-	if stream.Get("User-Agent") != "mistral-client-python/Mistral-Vibe/3.1.5" {
+	if stream.Get("User-Agent") != "mistral-client-python/Mistral-Vibe/3.2.0" {
 		t.Fatalf("unexpected user agent: %q", stream.Get("User-Agent"))
 	}
 	plain := vibeHeaders("secret", false)

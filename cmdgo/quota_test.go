@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -27,15 +28,16 @@ func (s *routeSender) Do(req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, err
 }
 
 func TestCommandCodeQuotaIncludesResetWindows(t *testing.T) {
+	resetAt := time.Now().UTC().Add(4 * time.Hour).Truncate(time.Second)
 	sender := &routeSender{routes: map[string]pluginapi.HTTPResponse{
 		"https://api.commandcode.ai/alpha/whoami": {StatusCode: 200, Body: []byte(`{"user":{"userName":"gavanduffy"},"org":null}`)},
-		"https://api.commandcode.ai/alpha/billing/credits": {StatusCode: 200, Body: []byte(`{
+		"https://api.commandcode.ai/alpha/billing/credits": {StatusCode: 200, Body: []byte(fmt.Sprintf(`{
 			"credits":{"monthlyCredits":8.73,"purchasedCredits":0,"freeCredits":0},
 			"windowLimits":{
-				"fiveHour":{"used":0.02,"cap":3,"resetAt":1796064518351},
+				"fiveHour":{"used":0.02,"cap":3,"resetAt":%d},
 				"weekly":{"used":0.15,"cap":6,"resetAt":0}
 			}
-		}`)},
+		}`, resetAt.UnixMilli()))},
 		"https://api.commandcode.ai/alpha/billing/subscriptions": {StatusCode: 200, Body: []byte(`{
 			"data":{"planId":"individual-go-v1","status":"active","currentPeriodStart":"2026-11-03T05:37:24.000Z","currentPeriodEnd":"2099-01-01T00:00:00Z"}
 		}`)},
@@ -54,7 +56,7 @@ func TestCommandCodeQuotaIncludesResetWindows(t *testing.T) {
 			switch bucket.Window {
 			case "5h":
 				fiveHour = true
-				if bucket.ResetTime != "2026-11-30T18:48:38Z" {
+				if bucket.ResetTime != resetAt.Format(time.RFC3339) {
 					t.Fatalf("5h reset: %s", bucket.ResetTime)
 				}
 				if !strings.Contains(bucket.Description, "resets in") {

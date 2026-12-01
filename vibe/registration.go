@@ -9,7 +9,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
-var pluginVersion = "0.2.1"
+var pluginVersion = "0.2.2"
 
 type rpcAuthStart struct {
 	pluginapi.AuthLoginStartRequest
@@ -68,8 +68,10 @@ func registration() any {
 			Logo:             "https://mistral.ai/favicon.svg",
 			ConfigFields: []pluginapi.ConfigField{
 				{Name: "api_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://api.mistral.ai", Description: "Mistral API origin the Vibe CLI talks to."},
+				{Name: "allow_api_billing", Type: pluginapi.ConfigFieldTypeBoolean, Default: false, Description: "Allow inference from this third-party client, billed against the Mistral API allowance."},
 				{Name: "browser_auth_api_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://console.mistral.ai/api", Description: "Console endpoint serving the Vibe browser sign-in and API-key exchange."},
-				{Name: "client_version", Type: pluginapi.ConfigFieldTypeString, Default: "3.1.5", Description: "Vibe release claimed in the User-Agent header."},
+				{Name: "browser_base_url", Type: pluginapi.ConfigFieldTypeString, Default: "https://console.mistral.ai", Description: "Console origin used for the browser sign-in page."},
+				{Name: "client_version", Type: pluginapi.ConfigFieldTypeString, Default: "3.2.0", Description: "Vibe release claimed in the User-Agent header."},
 				{Name: "max_tokens", Type: pluginapi.ConfigFieldTypeInteger, Default: 32000, Description: "Output token budget used when the client names none."},
 				{Name: "temperature", Type: pluginapi.ConfigFieldTypeNumber, Default: 1.0, Description: "Sampling temperature used when the client names none."},
 				{Name: "max_concurrency", Type: pluginapi.ConfigFieldTypeInteger, Default: 3, Description: "Maximum simultaneous requests per credential."},
@@ -82,7 +84,7 @@ func registration() any {
 			"executor_model_scope":    "oauth",
 			"executor_input_formats":  []string{"openai"},
 			"executor_output_formats": []string{"openai"},
-			"quota_provider":           true,
+			"quota_provider":          true,
 			"management_api":          true,
 		},
 	}

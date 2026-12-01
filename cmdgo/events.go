@@ -108,13 +108,13 @@ func (a *ccAccumulator) handle(raw []byte) ([]oa.Event, error) {
 	}
 	switch event.Type {
 	case "text-delta":
-		text := firstNonEmpty(event.Text, event.Delta)
+		text := firstRawString(event.Text, event.Delta)
 		if text == "" {
 			return nil, nil
 		}
 		return []oa.Event{{Text: text}}, nil
 	case "reasoning-delta":
-		text := firstNonEmpty(event.Text, event.Delta)
+		text := firstRawString(event.Text, event.Delta)
 		if text == "" {
 			return nil, nil
 		}
@@ -127,7 +127,7 @@ func (a *ccAccumulator) handle(raw []byte) ([]oa.Event, error) {
 		id := firstNonEmpty(event.ToolCallID, event.ID)
 		index := a.indexFor(id)
 		a.argsSent[index] = true
-		return []oa.Event{{Args: &oa.ArgsDelta{Index: index, Text: firstNonEmpty(event.Delta, event.Text)}}}, nil
+		return []oa.Event{{Args: &oa.ArgsDelta{Index: index, Text: firstRawString(event.Delta, event.Text)}}}, nil
 	case "tool-call":
 		id := firstNonEmpty(event.ToolCallID, event.ID)
 		index := a.indexFor(id)
@@ -153,6 +153,17 @@ func (a *ccAccumulator) handle(raw []byte) ([]oa.Event, error) {
 	default:
 		return nil, nil
 	}
+}
+
+// firstRawString selects the first provided delta without trimming it.
+// Whitespace is meaningful at chunk boundaries and may be the entire delta.
+func firstRawString(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func (a *ccAccumulator) indexFor(id string) int {

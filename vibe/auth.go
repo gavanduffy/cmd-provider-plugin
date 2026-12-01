@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -106,7 +107,10 @@ func startLogin(req pluginapi.AuthLoginStartRequest) (pluginapi.AuthLoginStartRe
 	if json.Unmarshal(resp.Body, &start) != nil || start.ProcessID == "" || start.SignInURL == "" || start.PollURL == "" {
 		return pluginapi.AuthLoginStartResponse{}, errors.New("Mistral sign-in returned an invalid response")
 	}
-	if !validSignInURL(start.PollURL) {
+	if !validSignInURL(start.SignInURL) {
+		return pluginapi.AuthLoginStartResponse{}, errors.New("Mistral sign-in returned an untrusted browser URL")
+	}
+	if !validPollURL(start.PollURL) {
 		return pluginapi.AuthLoginStartResponse{}, errors.New("Mistral sign-in returned an untrusted poll URL")
 	}
 	expires := parseExpiry(firstJSON(start.ExpiresAt, start.ExpiresAlt), time.Now().Add(10*time.Minute))
@@ -222,21 +226,49 @@ func vibeUserAgent() string {
 	return "mistral-client-python/Mistral-Vibe/" + getConfig().ClientVersion
 }
 
-// validSignInURL keeps the poll on the configured console origin, as the Vibe
-// CLI's gateway does before it sends a request.
 func validSignInURL(raw string) bool {
-	base, err := url.Parse(getConfig().BrowserAuthAPIBase)
-	if err != nil {
+	return validURLUnderBase(raw, getConfig().BrowserBaseURL)
+}
+
+func validPollURL(raw string) bool {
+	return validURLUnderBase(raw, getConfig().BrowserAuthAPIBase)
+}
+
+func validURLUnderBase(raw, baseURL string) bool {
+	base, err := url.Parse(baseURL)
+	if err != nil || base.Scheme == "" || base.Hostname() == "" {
 		return false
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || parsed.Scheme == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
 		return false
 	}
-	if parsed.Scheme != base.Scheme || parsed.Host != base.Host {
+	if !strings.EqualFold(parsed.Scheme, base.Scheme) || !strings.EqualFold(parsed.Hostname(), base.Hostname()) {
 		return false
 	}
-	return strings.HasPrefix(parsed.Path, strings.TrimRight(base.Path, "/")+"/vibe/sign-in")
+	if effectivePort(parsed) != effectivePort(base) {
+		return false
+	}
+	basePath := path.Clean("/" + strings.TrimLeft(base.Path, "/"))
+	requestPath := path.Clean("/" + strings.TrimLeft(parsed.Path, "/"))
+	if basePath == "/" {
+		return true
+	}
+	return requestPath == basePath || strings.HasPrefix(requestPath, basePath+"/")
+}
+
+func effectivePort(parsed *url.URL) string {
+	if port := parsed.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "https":
+		return "443"
+	case "http":
+		return "80"
+	default:
+		return ""
+	}
 }
 
 func authID(key string) string {
