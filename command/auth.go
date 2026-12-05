@@ -24,7 +24,7 @@ func parseAuth(req pluginapi.AuthParseRequest) (pluginapi.AuthParseResponse, err
 	if req.Provider != "" && req.Provider != providerID {
 		return pluginapi.AuthParseResponse{Handled: false}, nil
 	}
-	claimable := raw.Type == providerID || raw.Type == "commandcode-go" || raw.Type == "cmdgo"
+	claimable := raw.Type == providerID || raw.Type == "commandcode-go" || raw.Type == "cmdgo" || raw.Type == "command"
 	if !claimable && req.Provider == providerID && strings.TrimSpace(raw.APIKey) != "" {
 		claimable = true
 	}
@@ -112,7 +112,7 @@ func pollLogin(req pluginapi.AuthLoginPollRequest) pluginapi.AuthLoginPollRespon
 	return pluginapi.AuthLoginPollResponse{
 		Status: pluginapi.AuthLoginStatusSuccess,
 		Auth: pluginapi.AuthData{
-			Provider: providerID, ID: authID(key), FileName: "cmdgo-" + authID(key)[:12] + ".json",
+			Provider: providerID, ID: authID(key), FileName: "command-" + authID(key)[:12] + ".json",
 			Label: firstNonEmpty(userName, "Command Code Go"), StorageJSON: storage,
 			Metadata:   map[string]any{"type": providerID, "api_key": key, "user_name": userName, "key_name": keyName},
 			Attributes: map[string]string{"api_key": key},

@@ -4,8 +4,8 @@ Two native CLIProxyAPI v8 plugins that translate CPA's OpenAI chat-completions r
 
 | Plugin | Provider key | Upstream |
 | --- | --- | --- |
-| `vibe-cli-provider-plugin` | `vibe` | `https://api.mistral.ai/v1/chat/completions` |
-| `cmdgo-provider-plugin` | `commandcode-go` | `https://api.commandcode.ai/alpha/generate` |
+| `vibe` | `vibe` | `https://api.mistral.ai/v1/chat/completions` |
+| `command` | `command` | `https://api.commandcode.ai/alpha/generate` |
 
 Both plugins are built from this directory. No separate GitHub repositories were created, per the workspace instruction.
 
@@ -17,8 +17,8 @@ make build
 
 The shared libraries land in `build/`:
 
-- `vibe-cli-provider-plugin.so` (`.dylib` on macOS, `.dll` on Windows)
-- `cmdgo-provider-plugin.so`
+- `vibe.so` (`.dylib` on macOS, `.dll` on Windows)
+- `command.so`
 
 Copy them into CPA's plugin directory and enable the plugin ids in CPA's `config.yaml`:
 
@@ -27,9 +27,9 @@ plugins:
   enabled: true
   dir: /path/to/plugins
   configs:
-    vibe-cli-provider-plugin:
+    vibe:
       enabled: true
-    cmdgo-provider-plugin:
+    command:
       enabled: true
 ```
 
@@ -42,7 +42,7 @@ The plugin reproduces the Vibe CLI browser sign-in. CPA's OAuth entry starts `PO
 For a headless CPA host, import an existing Mistral API key instead:
 
 ```sh
-curl -X POST http://127.0.0.1:8317/v0/management/plugins/vibe-cli-provider-plugin/accounts \
+curl -X POST http://127.0.0.1:8317/v0/management/plugins/vibe/accounts \
   -H 'Content-Type: application/json' \
   -d '{"api_key":"...","label":"work"}'
 ```
@@ -66,7 +66,7 @@ https://commandcode.ai/studio/auth/cli?callback=http://localhost:5959/callback&s
 The Studio page posts `{apiKey, state, userId, userName, keyName}` back to a loopback listener on ports 5959 through 5968. The listener must be reachable from the browser. If CPA runs in a container or on a remote host, forward those ports or import the key directly:
 
 ```sh
-curl -X POST http://127.0.0.1:8317/v0/management/plugins/cmdgo-provider-plugin/accounts \
+curl -X POST http://127.0.0.1:8317/v0/management/plugins/command/accounts \
   -H 'Content-Type: application/json' \
   -d '{"api_key":"user_...","label":"work"}'
 ```
@@ -74,7 +74,7 @@ curl -X POST http://127.0.0.1:8317/v0/management/plugins/cmdgo-provider-plugin/a
 An auth file can also be placed in CPA's auth directory:
 
 ```json
-{"type":"commandcode-go","api_key":"user_...","user_name":"Euan"}
+{"type":"command","api_key":"user_...","user_name":"Euan"}
 ```
 
 ## Configuration
@@ -96,7 +96,7 @@ An auth file can also be placed in CPA's auth directory:
 
 As of December 1, 2026, Mistral separates the included Vibe and Studio allowance from the API allowance, and classifies third-party tools under API usage. CPA sends Vibe inference directly to Mistral's public chat-completions API, so those requests use the API allowance. A Vibe sign-in key and Vibe User-Agent do not make requests sent by CPA eligible for the Vibe CLI allowance.
 
-Inference is disabled by default to avoid unexpected API charges. Set `allow_api_billing: true` in the Vibe plugin configuration to enable API-billed inference through CPA. For a third-party client that should run the official Vibe agent, Mistral documents vibe-acp for ACP-compatible clients. That uses a different integration from this CPA provider.
+Inference is disabled by default to avoid unexpected API charges. Set `vibe_billing: true` in the Vibe plugin configuration to enable API-billed inference through CPA. For a third-party client that should run the official Vibe agent, Mistral documents vibe-acp for ACP-compatible clients. That uses a different integration from this CPA provider.
 
 ### Command Code fields
 
@@ -180,8 +180,8 @@ The tests cover request-envelope shapes, header fingerprints, streaming parsers,
 
 `make package` builds Linux x86-64 store archives in `dist/`:
 
-- `vibe-cli-provider-plugin_0.2.2_linux_amd64.zip`
-- `cmdgo-provider-plugin_0.2.2_linux_amd64.zip`
+- `vibe_0.2.2_linux_amd64.zip`
+- `command_0.2.2_linux_amd64.zip`
 - `checksums.txt`
 
 The registry lists both plugins for GitHub-release installation. Each archive contains only its plugin shared library at the zip root. The release packaging script produces Linux x86-64 artifacts only.

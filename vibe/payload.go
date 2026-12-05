@@ -61,6 +61,14 @@ func buildVibeRequest(req oa.Request, model string, stream bool) (vibeRequest, e
 		Stream:      stream,
 		Metadata:    req.Metadata,
 	}
+	if cfg.VibeBilling {
+		if out.Metadata == nil {
+			out.Metadata = map[string]string{}
+		}
+		if strings.TrimSpace(out.Metadata["call_type"]) == "" {
+			out.Metadata["call_type"] = "main_call"
+		}
+	}
 	if out.MaxTokens <= 0 {
 		out.MaxTokens = cfg.MaxTokens
 	}

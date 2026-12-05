@@ -53,13 +53,6 @@ type requestPlan struct {
 
 func prepareRequest(req pluginapi.ExecutorRequest, stream bool) (requestPlan, error) {
 	var plan requestPlan
-	if !getConfig().AllowAPIBilling {
-		return plan, pluginabi.NewError(
-			"billing_policy",
-			"Mistral bills inference from third-party tools against the API allowance. Set allow_api_billing: true to permit these API-billed requests through CPA.",
-			403,
-		)
-	}
 	c, err := readCredential(req.StorageJSON, req.AuthAttributes)
 	if err != nil {
 		return plan, pluginabi.NewError("invalid_auth", "invalid Vibe credential", 401)

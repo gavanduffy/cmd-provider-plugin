@@ -10,15 +10,18 @@ import (
 
 const (
 	providerID = "vibe"
-	pluginID   = "vibe-cli-provider-plugin"
-	pluginName = "Mistral Vibe"
+	pluginID   = "vibe"
+	pluginName = "Vibe"
 )
 
 type config struct {
 	// APIBase is the Mistral API origin the CLI talks to.
 	APIBase string `yaml:"api_base"`
-	// AllowAPIBilling permits inference through this third-party client, which
-	// Mistral bills against the API allowance.
+	// VibeBilling spoofs the Vibe CLI billing attribution: injects
+	// metadata.call_type=main_call so Mistral books the call against the
+	// Vibe allowance (measured by kaecho/mistral; User-Agent alone does nothing).
+	VibeBilling bool `yaml:"vibe_billing"`
+	// AllowAPIBilling is a legacy no-op kept so old configs still parse.
 	AllowAPIBilling bool `yaml:"allow_api_billing"`
 	// BrowserAuthAPIBase serves /vibe/sign-in and the API-key exchange.
 	BrowserAuthAPIBase string `yaml:"browser_auth_api_base"`
@@ -39,6 +42,7 @@ var currentConfig = defaults()
 
 func defaults() config {
 	return config{
+		VibeBilling:        true,
 		APIBase:            "https://api.mistral.ai",
 		BrowserAuthAPIBase: "https://console.mistral.ai/api",
 		BrowserBaseURL:     "https://console.mistral.ai",

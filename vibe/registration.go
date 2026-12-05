@@ -68,7 +68,7 @@ func registration() any {
 			Logo:             "https://mistral.ai/favicon.svg",
 			ConfigFields: []pluginapi.ConfigField{
 				{Name: "api_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://api.mistral.ai", Description: "Mistral API origin the Vibe CLI talks to."},
-				{Name: "allow_api_billing", Type: pluginapi.ConfigFieldTypeBoolean, Default: false, Description: "Allow inference from this third-party client, billed against the Mistral API allowance."},
+				{Name: "vibe_billing", Type: pluginapi.ConfigFieldTypeBoolean, Default: true, Description: "Spoof Vibe CLI billing via metadata.call_type=main_call (Vibe allowance). Set false to bill the API allowance."},
 				{Name: "browser_auth_api_base", Type: pluginapi.ConfigFieldTypeString, Default: "https://console.mistral.ai/api", Description: "Console endpoint serving the Vibe browser sign-in and API-key exchange."},
 				{Name: "browser_base_url", Type: pluginapi.ConfigFieldTypeString, Default: "https://console.mistral.ai", Description: "Console origin used for the browser sign-in page."},
 				{Name: "client_version", Type: pluginapi.ConfigFieldTypeString, Default: "3.2.0", Description: "Vibe release claimed in the User-Agent header."},

@@ -11,8 +11,8 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.2.2"
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 PLUGINS = (
-    ("vibe-cli-provider-plugin", ROOT / "build" / "vibe-cli-provider-plugin.so"),
-    ("cmdgo-provider-plugin", ROOT / "build" / "cmdgo-provider-plugin.so"),
+    ("vibe", ROOT / "build" / "vibe.so"),
+    ("command", ROOT / "build" / "command.so"),
 )
 
 

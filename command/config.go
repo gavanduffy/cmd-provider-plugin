@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	providerID = "commandcode-go"
-	pluginID   = "cmdgo-provider-plugin"
-	pluginName = "Command Code Go"
+	providerID = "command"
+	pluginID   = "command"
+	pluginName = "Command"
 )
 
 type config struct {

@@ -439,7 +439,7 @@ func upstreamFailure(body []byte) (string, string) {
 // would corrupt the model the gateway routes on.
 func cmdgoModel(model string) string {
 	model = strings.TrimSpace(model)
-	for _, prefix := range []string{"commandcode-go/", "cmdgo/", "commandcode/"} {
+	for _, prefix := range []string{"command/", "commandcode-go/", "cmdgo/", "commandcode/"} {
 		if strings.HasPrefix(model, prefix) {
 			return strings.TrimPrefix(model, prefix)
 		}

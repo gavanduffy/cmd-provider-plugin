@@ -26,8 +26,8 @@ vet:
 
 build:
 	mkdir -p $(BUILD)
-	CGO_ENABLED=1 $(GO) build -trimpath -buildmode=c-shared -ldflags "$(LDFLAGS)" -o $(BUILD)/vibe-cli-provider-plugin.$(PLUGIN_EXT) ./vibe
-	CGO_ENABLED=1 $(GO) build -trimpath -buildmode=c-shared -ldflags "$(LDFLAGS)" -o $(BUILD)/cmdgo-provider-plugin.$(PLUGIN_EXT) ./cmdgo
+	CGO_ENABLED=1 $(GO) build -trimpath -buildmode=c-shared -ldflags "$(LDFLAGS)" -o $(BUILD)/vibe.$(PLUGIN_EXT) ./vibe
+	CGO_ENABLED=1 $(GO) build -trimpath -buildmode=c-shared -ldflags "$(LDFLAGS)" -o $(BUILD)/command.$(PLUGIN_EXT) ./command
 	rm -f $(BUILD)/*.h
 
 package: build

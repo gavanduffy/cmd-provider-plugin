@@ -2,9 +2,9 @@
   "schema_version": 2,
   "plugins": [
     {
-      "id": "vibe-cli-provider-plugin",
-      "name": "Vibe CLI Provider",
-      "description": "Mistral Vibe protocol provider for CLIProxyAPI with browser sign-in, model discovery, quota display, streaming and tool calls. Direct inference is disabled unless API billing is explicitly enabled because CPA requests use Mistral's API allowance.",
+      "id": "vibe",
+      "name": "Vibe",
+      "description": "Vibe provider for CLIProxyAPI: spoofs Vibe CLI billing via metadata.call_type=main_call (on by default), browser sign-in, model discovery, quota, streaming and tool calls.",
       "author": "EGD-corp",
       "version": "0.2.2",
       "repository": "https://github.com/gavanduffy/cmd-provider-plugin",
@@ -23,8 +23,8 @@
       }
     },
     {
-      "id": "cmdgo-provider-plugin",
-      "name": "Command Code Go Provider",
+      "id": "command",
+      "name": "Command",
       "description": "Native Command Code Go provider for CLIProxyAPI using the CLI's private /alpha/generate gateway, exact request envelope, browser callback and line-delimited streaming.",
       "author": "EGD-corp",
       "version": "0.2.2",
