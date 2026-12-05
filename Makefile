@@ -2,7 +2,7 @@ SHELL := /bin/sh
 
 GO ?= go
 BUILD := build
-VERSION ?= 0.2.2
+VERSION ?= 0.2.3
 LDFLAGS := -s -w
 
 ifeq ($(OS),Windows_NT)

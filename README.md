@@ -180,8 +180,8 @@ The tests cover request-envelope shapes, header fingerprints, streaming parsers,
 
 `make package` builds Linux x86-64 store archives in `dist/`:
 
-- `vibe_0.2.2_linux_amd64.zip`
-- `command_0.2.2_linux_amd64.zip`
+- `vibe_0.2.3_linux_amd64.zip`
+- `command_0.2.3_linux_amd64.zip`
 - `checksums.txt`
 
 The registry lists both plugins for GitHub-release installation. Each archive contains only its plugin shared library at the zip root. The release packaging script produces Linux x86-64 artifacts only.
